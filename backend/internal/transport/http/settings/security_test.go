@@ -94,6 +94,27 @@ func TestLegacySettingsRequestMayOmitAccounts(t *testing.T) {
 	}
 }
 
+func TestLegacySettingsRequestMayOmitCreativeFeatures(t *testing.T) {
+	var dto settingsConfigDTO
+	if err := json.Unmarshal([]byte(`{"frontend":{"publicApiBaseURL":""}}`), &dto); err != nil {
+		t.Fatal(err)
+	}
+	input := dto.toApplication()
+	if input.Frontend.CreativeFeaturesProvided {
+		t.Fatal("missing creative feature fields were treated as an explicit update")
+	}
+}
+
+func TestSettingsResponseIncludesCreativeFeatures(t *testing.T) {
+	response := newSettingsResponse(settingsapp.Snapshot{Config: settingsapp.EditableConfig{
+		Frontend: settingsapp.FrontendConfig{CreativeChatEnabled: false, CreativeImageEnabled: true, CreativeVideoEnabled: false},
+	}})
+	frontend := response.Config.Frontend
+	if frontend.CreativeChatEnabled == nil || *frontend.CreativeChatEnabled || frontend.CreativeImageEnabled == nil || !*frontend.CreativeImageEnabled || frontend.CreativeVideoEnabled == nil || *frontend.CreativeVideoEnabled {
+		t.Fatalf("creative features = %#v", frontend)
+	}
+}
+
 func TestLegacySettingsRequestMayOmitPayment(t *testing.T) {
 	var dto settingsConfigDTO
 	if err := json.Unmarshal([]byte(`{"server":{"maxConcurrentRequests":64}}`), &dto); err != nil {

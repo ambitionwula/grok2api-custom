@@ -164,7 +164,12 @@ func New(deps Dependencies) *gin.Engine {
 			return deps.Settings.PublicAPIBaseURL()
 		}
 		return deps.PublicAPIBaseURL
-	}, deps.Updates).Register(adminProtected)
+	}, deps.Updates, func() settingsapp.CreativeFeatures {
+		if deps.Settings != nil {
+			return deps.Settings.CreativeFeatures()
+		}
+		return settingsapp.CreativeFeatures{ChatEnabled: true, ImageEnabled: true, VideoEnabled: true}
+	}).Register(adminProtected)
 
 	userRoot := router.Group("/api/user/v1")
 	userAuthHandler := userauthhttp.NewHandler(deps.UserAuth, deps.SecureCookies)
@@ -180,6 +185,11 @@ func New(deps Dependencies) *gin.Engine {
 			return deps.Settings.PublicAPIBaseURL()
 		}
 		return deps.PublicAPIBaseURL
+	}, func() settingsapp.CreativeFeatures {
+		if deps.Settings != nil {
+			return deps.Settings.CreativeFeatures()
+		}
+		return settingsapp.CreativeFeatures{ChatEnabled: true, ImageEnabled: true, VideoEnabled: true}
 	}).Register(userProtected)
 
 	v1 := router.Group("/v1")

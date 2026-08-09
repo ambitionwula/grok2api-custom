@@ -18,7 +18,12 @@ export type SettingsConfigDTO = {
     maxImageBytes: number; maxTotalBytes: number; cleanupThresholdPercent: number;
     cleanupInterval: string;
   };
-  frontend: { publicApiBaseURL: string };
+  frontend: {
+    publicApiBaseURL: string;
+    creativeChatEnabled: boolean;
+    creativeImageEnabled: boolean;
+    creativeVideoEnabled: boolean;
+  };
   routing: {
     stickyTTL: string; cooldownBase: string; cooldownMax: string; capacityWait: string; maxAttempts: number; preferFreeBuild: boolean; markBuildChatDeniedAsReauth: boolean;
     segmentedSelector: { enabled: boolean; minCandidates: number; windowSize: number };
@@ -112,7 +117,12 @@ const settingsConfigValidator = hasShape({
   providerConsole: hasShape({ baseURL: isString, chatTimeout: isString }),
   batch: hasShape({ importConcurrency: isNumber, conversionConcurrency: isNumber, syncConcurrency: isNumber, refreshConcurrency: isNumber, randomDelay: isString }),
   media: hasShape({ maxImageBytes: isNumber, maxTotalBytes: isNumber, cleanupThresholdPercent: isNumber, cleanupInterval: isString }),
-  frontend: hasShape({ publicApiBaseURL: isString }),
+  frontend: hasShape({
+    publicApiBaseURL: isString,
+    creativeChatEnabled: isOptional(isBoolean),
+    creativeImageEnabled: isOptional(isBoolean),
+    creativeVideoEnabled: isOptional(isBoolean),
+  }),
   routing: hasShape({
     stickyTTL: isString, cooldownBase: isString, cooldownMax: isString, capacityWait: isString, maxAttempts: isNumber, preferFreeBuild: isBoolean, markBuildChatDeniedAsReauth: isBoolean,
     segmentedSelector: isOptional(hasShape({ enabled: isBoolean, minCandidates: isNumber, windowSize: isNumber })),
@@ -165,6 +175,12 @@ function withSettingsDefaults(snapshot: SettingsSnapshotDTO): SettingsSnapshotDT
         merchantKeyConfigured: snapshot.config.payment?.merchantKeyConfigured ?? false,
         unitPrice: snapshot.config.payment?.unitPrice ?? 7.3,
         minTopUpUSD: snapshot.config.payment?.minTopUpUSD ?? 1,
+      },
+      frontend: {
+        ...snapshot.config.frontend,
+        creativeChatEnabled: snapshot.config.frontend.creativeChatEnabled ?? true,
+        creativeImageEnabled: snapshot.config.frontend.creativeImageEnabled ?? true,
+        creativeVideoEnabled: snapshot.config.frontend.creativeVideoEnabled ?? true,
       },
       routing: {
         ...snapshot.config.routing,

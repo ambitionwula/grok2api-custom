@@ -53,7 +53,10 @@ type mediaConfigDTO struct {
 }
 
 type frontendConfigDTO struct {
-	PublicAPIBaseURL string `json:"publicApiBaseURL"`
+	PublicAPIBaseURL     string `json:"publicApiBaseURL"`
+	CreativeChatEnabled  *bool  `json:"creativeChatEnabled,omitempty"`
+	CreativeImageEnabled *bool  `json:"creativeImageEnabled,omitempty"`
+	CreativeVideoEnabled *bool  `json:"creativeVideoEnabled,omitempty"`
 }
 
 type providerBuildConfigDTO struct {
@@ -228,7 +231,11 @@ func (value settingsConfigDTO) toApplication() settingsapp.EditableConfig {
 			CleanupThresholdPercent: value.Media.CleanupThresholdPercent, CleanupInterval: value.Media.CleanupInterval,
 		},
 		Frontend: settingsapp.FrontendConfig{
-			PublicAPIBaseURL: value.Frontend.PublicAPIBaseURL,
+			PublicAPIBaseURL:         value.Frontend.PublicAPIBaseURL,
+			CreativeChatEnabled:      boolValue(value.Frontend.CreativeChatEnabled),
+			CreativeImageEnabled:     boolValue(value.Frontend.CreativeImageEnabled),
+			CreativeVideoEnabled:     boolValue(value.Frontend.CreativeVideoEnabled),
+			CreativeFeaturesProvided: value.Frontend.CreativeChatEnabled != nil && value.Frontend.CreativeImageEnabled != nil && value.Frontend.CreativeVideoEnabled != nil,
 		},
 		Routing: settingsapp.RoutingConfig{
 			StickyTTL: value.Routing.StickyTTL, CooldownBase: value.Routing.CooldownBase,
@@ -319,7 +326,10 @@ func newSettingsResponse(value settingsapp.Snapshot) settingsResponse {
 				CleanupThresholdPercent: config.Media.CleanupThresholdPercent, CleanupInterval: config.Media.CleanupInterval,
 			},
 			Frontend: frontendConfigDTO{
-				PublicAPIBaseURL: config.Frontend.PublicAPIBaseURL,
+				PublicAPIBaseURL:     config.Frontend.PublicAPIBaseURL,
+				CreativeChatEnabled:  boolPointer(config.Frontend.CreativeChatEnabled),
+				CreativeImageEnabled: boolPointer(config.Frontend.CreativeImageEnabled),
+				CreativeVideoEnabled: boolPointer(config.Frontend.CreativeVideoEnabled),
 			},
 			Routing: routingConfigDTO{
 				StickyTTL: config.Routing.StickyTTL, CooldownBase: config.Routing.CooldownBase,

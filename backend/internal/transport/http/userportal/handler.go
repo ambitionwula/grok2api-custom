@@ -10,6 +10,7 @@ import (
 	billinguserapp "github.com/chenyme/grok2api/backend/internal/application/billinguser"
 	clientkeyapp "github.com/chenyme/grok2api/backend/internal/application/clientkey"
 	modelapp "github.com/chenyme/grok2api/backend/internal/application/model"
+	settingsapp "github.com/chenyme/grok2api/backend/internal/application/settings"
 	"github.com/chenyme/grok2api/backend/internal/domain/billinguser"
 	"github.com/chenyme/grok2api/backend/internal/domain/clientkey"
 	modeldomain "github.com/chenyme/grok2api/backend/internal/domain/model"
@@ -24,13 +25,22 @@ type Handler struct {
 	models           *modelapp.Service
 	billingUsers     *billinguserapp.Service
 	publicAPIBaseURL func() string
+	creativeFeatures func() settingsapp.CreativeFeatures
 }
 
-func NewHandler(clientKeys *clientkeyapp.Service, models *modelapp.Service, billingUsers *billinguserapp.Service, publicAPIBaseURL func() string) *Handler {
+func NewHandler(clientKeys *clientkeyapp.Service, models *modelapp.Service, billingUsers *billinguserapp.Service, publicAPIBaseURL func() string, creativeFeatureProviders ...func() settingsapp.CreativeFeatures) *Handler {
 	if publicAPIBaseURL == nil {
 		publicAPIBaseURL = func() string { return "" }
 	}
-	return &Handler{clientKeys: clientKeys, models: models, billingUsers: billingUsers, publicAPIBaseURL: publicAPIBaseURL}
+	creativeFeatures := defaultCreativeFeatures
+	if len(creativeFeatureProviders) > 0 && creativeFeatureProviders[0] != nil {
+		creativeFeatures = creativeFeatureProviders[0]
+	}
+	return &Handler{clientKeys: clientKeys, models: models, billingUsers: billingUsers, publicAPIBaseURL: publicAPIBaseURL, creativeFeatures: creativeFeatures}
+}
+
+func defaultCreativeFeatures() settingsapp.CreativeFeatures {
+	return settingsapp.CreativeFeatures{ChatEnabled: true, ImageEnabled: true, VideoEnabled: true}
 }
 
 func (h *Handler) Register(router *gin.RouterGroup) {
@@ -185,7 +195,10 @@ func newUserModelResponse(value modeldomain.Route) modelResponse {
 }
 
 func (h *Handler) system(c *gin.Context) {
-	response.Success(c, http.StatusOK, gin.H{"publicApiBaseURL": strings.TrimRight(strings.TrimSpace(h.publicAPIBaseURL()), "/")})
+	response.Success(c, http.StatusOK, gin.H{
+		"publicApiBaseURL": strings.TrimRight(strings.TrimSpace(h.publicAPIBaseURL()), "/"),
+		"creativeFeatures": h.creativeFeatures(),
+	})
 }
 
 type rechargeResponse struct {

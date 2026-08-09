@@ -85,9 +85,12 @@ type ServerConfig struct {
 }
 
 type FrontendConfig struct {
-	PublicAPIBaseURL         string `yaml:"publicApiBaseURL"`
-	PublicAPIBaseURLOverride string `yaml:"-"`
-	StaticPath               string `yaml:"staticPath"`
+	PublicAPIBaseURL          string `yaml:"publicApiBaseURL"`
+	PublicAPIBaseURLOverride  string `yaml:"-"`
+	StaticPath                string `yaml:"staticPath"`
+	UserCreativeChatDisabled  bool   `yaml:"-"`
+	UserCreativeImageDisabled bool   `yaml:"-"`
+	UserCreativeVideoDisabled bool   `yaml:"-"`
 }
 
 const DefaultPublicAPIBaseURL = "http://127.0.0.1:8000"

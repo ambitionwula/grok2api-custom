@@ -64,6 +64,9 @@ func TestUpdatePersistsAppliesAndReportsRestart(t *testing.T) {
 	input.Media.CleanupThresholdPercent = 75
 	input.Media.CleanupInterval = "5m"
 	input.Frontend.PublicAPIBaseURL = "https://public.example.com"
+	input.Frontend.CreativeChatEnabled = false
+	input.Frontend.CreativeImageEnabled = true
+	input.Frontend.CreativeVideoEnabled = false
 	input.ProviderConsole.BaseURL = "https://console.example.com"
 	input.ProviderConsole.ChatTimeout = "6m"
 	input.Batch = BatchConfig{ImportConcurrency: 26, ConversionConcurrency: 27, SyncConcurrency: 28, RefreshConcurrency: 29, RandomDelay: "750ms"}
@@ -96,6 +99,9 @@ func TestUpdatePersistsAppliesAndReportsRestart(t *testing.T) {
 	if applied.Frontend.PublicAPIBaseURLOverride != "https://public.example.com" || applied.Frontend.EffectivePublicAPIBaseURL() != "https://public.example.com" {
 		t.Fatalf("frontend configuration was not applied: %#v", applied.Frontend)
 	}
+	if !applied.Frontend.UserCreativeChatDisabled || applied.Frontend.UserCreativeImageDisabled || !applied.Frontend.UserCreativeVideoDisabled {
+		t.Fatalf("creative feature configuration was not applied: %#v", applied.Frontend)
+	}
 	if applied.Batch.ImportConcurrency != 26 || applied.Batch.ConversionConcurrency != 27 || applied.Batch.SyncConcurrency != 28 || applied.Batch.RefreshConcurrency != 29 || applied.Batch.RandomDelay.Value() != 750*time.Millisecond {
 		t.Fatalf("batch configuration was not applied: %#v", applied.Batch)
 	}
@@ -109,8 +115,45 @@ func TestUpdatePersistsAppliesAndReportsRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reloaded.Server.MaxConcurrentRequests != 2048 || reloaded.Provider.Build.ResponseHeaderTimeout.Value() != 7*time.Minute || reloaded.Routing.MaxAttempts != 5 || !reloaded.Routing.PreferFreeBuild || !reloaded.Routing.SegmentedSelectorEnabled || reloaded.Routing.SegmentedMinCandidates != 5000 || reloaded.Routing.SegmentedWindowSize != 96 || reloaded.Audit.BufferSize != input.Audit.BufferSize || reloaded.Billing.PriceMultiplier != 1.5 || !reloaded.Payment.Enabled || reloaded.Payment.MerchantKey != "merchant-secret" || reloaded.Payment.UnitPrice != 8.5 || reloaded.Payment.MinTopUpUSD != 2.5 || reloaded.Media.MaxTotalBytes != 2<<30 || reloaded.Media.CleanupThresholdPercent != 75 || reloaded.Batch.SyncConcurrency != 28 || reloaded.Batch.RandomDelay.Value() != 750*time.Millisecond || reloaded.Provider.Console.BaseURL != "https://console.example.com" {
+	if reloaded.Server.MaxConcurrentRequests != 2048 || reloaded.Provider.Build.ResponseHeaderTimeout.Value() != 7*time.Minute || reloaded.Routing.MaxAttempts != 5 || !reloaded.Routing.PreferFreeBuild || !reloaded.Routing.SegmentedSelectorEnabled || reloaded.Routing.SegmentedMinCandidates != 5000 || reloaded.Routing.SegmentedWindowSize != 96 || reloaded.Audit.BufferSize != input.Audit.BufferSize || reloaded.Billing.PriceMultiplier != 1.5 || !reloaded.Payment.Enabled || reloaded.Payment.MerchantKey != "merchant-secret" || reloaded.Payment.UnitPrice != 8.5 || reloaded.Payment.MinTopUpUSD != 2.5 || reloaded.Media.MaxTotalBytes != 2<<30 || reloaded.Media.CleanupThresholdPercent != 75 || reloaded.Batch.SyncConcurrency != 28 || reloaded.Batch.RandomDelay.Value() != 750*time.Millisecond || reloaded.Provider.Console.BaseURL != "https://console.example.com" || !reloaded.Frontend.UserCreativeChatDisabled || reloaded.Frontend.UserCreativeImageDisabled || !reloaded.Frontend.UserCreativeVideoDisabled {
 		t.Fatalf("configuration was not persisted")
+	}
+}
+
+func TestUpdateWithoutCreativeFeatureFieldsPreservesCurrentConfig(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Frontend.UserCreativeChatDisabled = true
+	cfg.Frontend.UserCreativeVideoDisabled = true
+	repository := &runtimeSettingsRepositoryStub{}
+	var applied config.Config
+	service := NewService(cfg, time.Time{}, 0, repository, nil, func(next config.Config) { applied = next })
+	input := service.Get().Config
+	input.Frontend.CreativeFeaturesProvided = false
+	input.Frontend.CreativeChatEnabled = true
+	input.Frontend.CreativeImageEnabled = false
+	input.Frontend.CreativeVideoEnabled = true
+
+	if _, err := service.Update(context.Background(), 0, input); err != nil {
+		t.Fatal(err)
+	}
+	if !applied.Frontend.UserCreativeChatDisabled || applied.Frontend.UserCreativeImageDisabled || !applied.Frontend.UserCreativeVideoDisabled {
+		t.Fatalf("omitted creative features overwrote current config: %#v", applied.Frontend)
+	}
+}
+
+func TestLegacyPersistedSettingsEnableAllCreativeFeaturesByDefault(t *testing.T) {
+	cfg := testConfig(t)
+	repository := &runtimeSettingsRepositoryStub{value: toDomainConfig(cfg), found: true}
+	repository.value.Frontend = settingsdomain.FrontendConfig{PublicAPIBaseURL: "https://public.example.com"}
+
+	loaded, _, _, err := LoadPersisted(context.Background(), cfg, repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := NewService(loaded, time.Time{}, 0, repository, nil, nil)
+	features := service.CreativeFeatures()
+	if !features.ChatEnabled || !features.ImageEnabled || !features.VideoEnabled {
+		t.Fatalf("legacy creative features = %#v", features)
 	}
 }
 

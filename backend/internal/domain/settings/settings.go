@@ -32,7 +32,10 @@ type ServerConfig struct {
 
 // FrontendConfig 定义公开 API 地址的运行时覆盖值；留空时使用配置文件值。
 type FrontendConfig struct {
-	PublicAPIBaseURL string
+	PublicAPIBaseURL          string
+	UserCreativeChatDisabled  bool
+	UserCreativeImageDisabled bool
+	UserCreativeVideoDisabled bool
 }
 
 type ProviderConsoleConfig struct {

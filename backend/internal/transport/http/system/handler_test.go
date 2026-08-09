@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	settingsapp "github.com/chenyme/grok2api/backend/internal/application/settings"
 	updatecheckapp "github.com/chenyme/grok2api/backend/internal/application/updatecheck"
 	"github.com/gin-gonic/gin"
 )
@@ -21,7 +22,9 @@ func (function roundTripFunc) RoundTrip(request *http.Request) (*http.Response, 
 func TestHandlerReturnsOnlyPublicFrontendConfig(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	NewHandler(func() string { return "https://api.example.com/" }, updatecheckapp.NewService("v3.0.0", nil)).Register(router.Group("/api/admin/v1"))
+	NewHandler(func() string { return "https://api.example.com/" }, updatecheckapp.NewService("v3.0.0", nil), func() settingsapp.CreativeFeatures {
+		return settingsapp.CreativeFeatures{ChatEnabled: false, ImageEnabled: true, VideoEnabled: false}
+	}).Register(router.Group("/api/admin/v1"))
 	request := httptest.NewRequest(http.MethodGet, "/api/admin/v1/system", nil)
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, request)
@@ -29,12 +32,15 @@ func TestHandlerReturnsOnlyPublicFrontendConfig(t *testing.T) {
 		t.Fatalf("status = %d", recorder.Code)
 	}
 	var payload struct {
-		Data map[string]string `json:"data"`
+		Data struct {
+			PublicAPIBaseURL string                       `json:"publicApiBaseURL"`
+			CreativeFeatures settingsapp.CreativeFeatures `json:"creativeFeatures"`
+		} `json:"data"`
 	}
 	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
 		t.Fatal(err)
 	}
-	if len(payload.Data) != 1 || payload.Data["publicApiBaseURL"] != "https://api.example.com" {
+	if payload.Data.PublicAPIBaseURL != "https://api.example.com" || payload.Data.CreativeFeatures.ChatEnabled || !payload.Data.CreativeFeatures.ImageEnabled || payload.Data.CreativeFeatures.VideoEnabled {
 		t.Fatalf("data = %#v", payload.Data)
 	}
 }

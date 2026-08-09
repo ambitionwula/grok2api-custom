@@ -162,6 +162,20 @@ export function SettingsPage() {
           </SettingsPane>
 
           <SettingsPane value="delivery">
+          <SettingsSection title={t("settings.creativeFeatures.title")}>
+            <div className="space-y-0">
+              <SettingsField controlId="frontend-creative-chat-enabled" label={t("settings.creativeFeatures.chat")} description={t("settings.creativeFeatures.chatHelp")}>
+                <Controller control={form.control} name="frontend.creativeChatEnabled" render={({ field }) => <div className="flex h-9 items-center"><Switch id="frontend-creative-chat-enabled" checked={field.value} onCheckedChange={field.onChange} /></div>} />
+              </SettingsField>
+              <SettingsField controlId="frontend-creative-image-enabled" label={t("settings.creativeFeatures.image")} description={t("settings.creativeFeatures.imageHelp")}>
+                <Controller control={form.control} name="frontend.creativeImageEnabled" render={({ field }) => <div className="flex h-9 items-center"><Switch id="frontend-creative-image-enabled" checked={field.value} onCheckedChange={field.onChange} /></div>} />
+              </SettingsField>
+              <SettingsField controlId="frontend-creative-video-enabled" label={t("settings.creativeFeatures.video")} description={t("settings.creativeFeatures.videoHelp")}>
+                <Controller control={form.control} name="frontend.creativeVideoEnabled" render={({ field }) => <div className="flex h-9 items-center"><Switch id="frontend-creative-video-enabled" checked={field.value} onCheckedChange={field.onChange} /></div>} />
+              </SettingsField>
+            </div>
+          </SettingsSection>
+
           <SettingsSection title={t("settings.media.title")}>
             <div className="space-y-0">
               <SettingsField controlId="media-max-image-size" label={t("settings.media.maxImageSize")} description={t("settings.media.maxImageSizeHelp")} error={form.formState.errors.media?.maxImageSize?.message}>

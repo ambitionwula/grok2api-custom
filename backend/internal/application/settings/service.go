@@ -87,7 +87,17 @@ type MediaConfig struct {
 
 // FrontendConfig 是管理接口使用的公开 API 地址输入。
 type FrontendConfig struct {
-	PublicAPIBaseURL string
+	PublicAPIBaseURL         string
+	CreativeChatEnabled      bool
+	CreativeImageEnabled     bool
+	CreativeVideoEnabled     bool
+	CreativeFeaturesProvided bool
+}
+
+type CreativeFeatures struct {
+	ChatEnabled  bool `json:"chatEnabled"`
+	ImageEnabled bool `json:"imageEnabled"`
+	VideoEnabled bool `json:"videoEnabled"`
 }
 
 // RoutingConfig 是管理接口使用的路由可编辑输入。
@@ -240,6 +250,17 @@ func (s *Service) PublicAPIBaseURL() string {
 	return s.cfg.Frontend.EffectivePublicAPIBaseURL()
 }
 
+// CreativeFeatures returns the creation modes exposed to ordinary users.
+func (s *Service) CreativeFeatures() CreativeFeatures {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return CreativeFeatures{
+		ChatEnabled:  !s.cfg.Frontend.UserCreativeChatDisabled,
+		ImageEnabled: !s.cfg.Frontend.UserCreativeImageDisabled,
+		VideoEnabled: !s.cfg.Frontend.UserCreativeVideoDisabled,
+	}
+}
+
 // Update 校验并持久化运行设置，再原子替换进程内配置。
 func (s *Service) Update(ctx context.Context, expectedRevision uint64, input EditableConfig) (Snapshot, error) {
 	s.updateMu.Lock()
@@ -376,6 +397,9 @@ func applyDomainConfig(base config.Config, value settingsdomain.Config) config.C
 	base.Media.CleanupThresholdPercent = value.Media.CleanupThresholdPercent
 	base.Media.CleanupInterval = config.Duration(value.Media.CleanupInterval)
 	base.Frontend.PublicAPIBaseURLOverride = strings.TrimSpace(value.Frontend.PublicAPIBaseURL)
+	base.Frontend.UserCreativeChatDisabled = value.Frontend.UserCreativeChatDisabled
+	base.Frontend.UserCreativeImageDisabled = value.Frontend.UserCreativeImageDisabled
+	base.Frontend.UserCreativeVideoDisabled = value.Frontend.UserCreativeVideoDisabled
 	segmentedEnabled := base.Routing.SegmentedSelectorEnabled
 	segmentedMinCandidates := base.Routing.SegmentedMinCandidates
 	segmentedWindowSize := base.Routing.SegmentedWindowSize
@@ -475,7 +499,10 @@ func toDomainConfig(value config.Config) settingsdomain.Config {
 			CleanupThresholdPercent: value.Media.CleanupThresholdPercent, CleanupInterval: value.Media.CleanupInterval.Value(),
 		},
 		Frontend: settingsdomain.FrontendConfig{
-			PublicAPIBaseURL: value.Frontend.PublicAPIBaseURLOverride,
+			PublicAPIBaseURL:          value.Frontend.PublicAPIBaseURLOverride,
+			UserCreativeChatDisabled:  value.Frontend.UserCreativeChatDisabled,
+			UserCreativeImageDisabled: value.Frontend.UserCreativeImageDisabled,
+			UserCreativeVideoDisabled: value.Frontend.UserCreativeVideoDisabled,
 		},
 		Routing: settingsdomain.RoutingConfig{
 			StickyTTL: value.Routing.StickyTTL.Value(), CooldownBase: value.Routing.CooldownBase.Value(),
@@ -570,6 +597,11 @@ func mergeEditable(current config.Config, input EditableConfig) (config.Config, 
 	next.Media.MaxTotalBytes = input.Media.MaxTotalBytes
 	next.Media.CleanupThresholdPercent = input.Media.CleanupThresholdPercent
 	next.Frontend.PublicAPIBaseURLOverride = strings.TrimSpace(input.Frontend.PublicAPIBaseURL)
+	if input.Frontend.CreativeFeaturesProvided {
+		next.Frontend.UserCreativeChatDisabled = !input.Frontend.CreativeChatEnabled
+		next.Frontend.UserCreativeImageDisabled = !input.Frontend.CreativeImageEnabled
+		next.Frontend.UserCreativeVideoDisabled = !input.Frontend.CreativeVideoEnabled
+	}
 	next.Routing.MaxAttempts = input.Routing.MaxAttempts
 	next.Routing.PreferFreeBuild = input.Routing.PreferFreeBuild
 	if input.Routing.SegmentedSelectorProvided {
@@ -708,7 +740,11 @@ func toEditable(cfg config.Config) EditableConfig {
 			CleanupThresholdPercent: cfg.Media.CleanupThresholdPercent, CleanupInterval: cfg.Media.CleanupInterval.String(),
 		},
 		Frontend: FrontendConfig{
-			PublicAPIBaseURL: cfg.Frontend.PublicAPIBaseURLOverride,
+			PublicAPIBaseURL:         cfg.Frontend.PublicAPIBaseURLOverride,
+			CreativeChatEnabled:      !cfg.Frontend.UserCreativeChatDisabled,
+			CreativeImageEnabled:     !cfg.Frontend.UserCreativeImageDisabled,
+			CreativeVideoEnabled:     !cfg.Frontend.UserCreativeVideoDisabled,
+			CreativeFeaturesProvided: true,
 		},
 		Routing: RoutingConfig{
 			StickyTTL: cfg.Routing.StickyTTL.String(), CooldownBase: cfg.Routing.CooldownBase.String(),

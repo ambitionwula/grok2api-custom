@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { listModels } from "@/entities/model/model-api";
 import type { ModelRouteDTO } from "@/entities/model/types";
+import { getSystemInfo } from "@/entities/system/system-api";
 import {
   createChatResponse,
   createVideo,
@@ -33,6 +34,7 @@ import {
 } from "@/features/creative-console/creative-console-api";
 import { getClientKeySecret, listClientKeys, type ClientKeyDTO } from "@/features/client-keys/client-keys-api";
 import { PageHeader } from "@/shared/components/page-header";
+import { useAuth } from "@/shared/auth/use-auth";
 import { cn } from "@/shared/lib/cn";
 
 type CreativeMode = "chat" | "image" | "video";
@@ -89,6 +91,7 @@ const composerClassName = "overflow-hidden rounded-2xl bg-secondary/45 ring-1 ri
 
 export function CreativeConsolePage() {
   const { t } = useTranslation();
+  const { role } = useAuth();
   const [mode, setMode] = useState<CreativeMode>("chat");
   const [selectedKeyId, setSelectedKeyId] = useState("");
   const [secretState, setSecretState] = useState<SecretState | null>(null);
@@ -97,9 +100,30 @@ export function CreativeConsolePage() {
   const [chatToolbarElement, setChatToolbarElement] = useState<HTMLDivElement | null>(null);
   const requestedSecretKeyRef = useRef("");
 
+  const systemQuery = useQuery({
+    queryKey: ["creative-console", "system"],
+    queryFn: getSystemInfo,
+    enabled: role === "user",
+    staleTime: 30_000,
+  });
+  const creativeFeatures = role === "admin"
+    ? { chatEnabled: true, imageEnabled: true, videoEnabled: true }
+    : systemQuery.data?.creativeFeatures ?? { chatEnabled: false, imageEnabled: false, videoEnabled: false };
+  const enabledModes = useMemo<CreativeMode[]>(() => {
+    const modes: CreativeMode[] = [];
+    if (creativeFeatures.chatEnabled) modes.push("chat");
+    if (creativeFeatures.imageEnabled) modes.push("image");
+    if (creativeFeatures.videoEnabled) modes.push("video");
+    return modes;
+  }, [creativeFeatures.chatEnabled, creativeFeatures.imageEnabled, creativeFeatures.videoEnabled]);
+  const creativeFeaturesLoading = role === "user" && systemQuery.isPending;
+  const creativeFeaturesFailed = role === "user" && systemQuery.isError;
+  const activeMode = enabledModes.includes(mode) ? mode : enabledModes[0] ?? "chat";
+
   const keysQuery = useQuery({
     queryKey: ["creative-console", "client-keys"],
     queryFn: () => listAllPaginatedItems((page, pageSize) => listClientKeys({ page, pageSize, status: "active" })),
+    enabled: role === "admin" || (role === "user" && systemQuery.isSuccess && enabledModes.length > 0),
     staleTime: 30_000,
   });
   const activeKeys = useMemo(() => (keysQuery.data ?? []).filter(isUsableKey), [keysQuery.data]);
@@ -186,12 +210,20 @@ export function CreativeConsolePage() {
       </aside>
 
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {creativeFeaturesLoading ? <div className="flex min-h-64 flex-1 items-center justify-center"><Spinner /></div> : null}
+        {creativeFeaturesFailed ? <div className="px-3"><RetryableError message={systemQuery.error.message} onRetry={() => void systemQuery.refetch()} /></div> : null}
+        {!creativeFeaturesLoading && !creativeFeaturesFailed && enabledModes.length === 0 ? (
+          <div className="flex min-h-64 flex-1 items-center justify-center rounded-xl bg-secondary/25 px-6 text-center text-sm text-muted-foreground">
+            {t("creativeConsole.noEnabledFeatures")}
+          </div>
+        ) : null}
+        {!creativeFeaturesLoading && !creativeFeaturesFailed && enabledModes.length > 0 ? <>
         <div className="flex min-h-9 shrink-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <Tabs value={mode} onValueChange={(value) => setMode(value as CreativeMode)}>
+          <Tabs value={activeMode} onValueChange={(value) => setMode(value as CreativeMode)}>
             <TabsList className="h-9 w-full rounded-full bg-secondary/50 p-1 lg:w-auto">
-              <TabsTrigger className="flex-1 gap-1.5 rounded-full px-3 lg:min-w-20 [&_svg]:size-3.5" value="chat"><MessageSquareText />{t("creativeConsole.modes.chat")}</TabsTrigger>
-              <TabsTrigger className="flex-1 gap-1.5 rounded-full px-3 lg:min-w-20 [&_svg]:size-3.5" value="image"><ImageIcon />{t("creativeConsole.modes.image")}</TabsTrigger>
-              <TabsTrigger className="flex-1 gap-1.5 rounded-full px-3 lg:min-w-20 [&_svg]:size-3.5" value="video"><Video />{t("creativeConsole.modes.video")}</TabsTrigger>
+              {creativeFeatures.chatEnabled ? <TabsTrigger className="flex-1 gap-1.5 rounded-full px-3 lg:min-w-20 [&_svg]:size-3.5" value="chat"><MessageSquareText />{t("creativeConsole.modes.chat")}</TabsTrigger> : null}
+              {creativeFeatures.imageEnabled ? <TabsTrigger className="flex-1 gap-1.5 rounded-full px-3 lg:min-w-20 [&_svg]:size-3.5" value="image"><ImageIcon />{t("creativeConsole.modes.image")}</TabsTrigger> : null}
+              {creativeFeatures.videoEnabled ? <TabsTrigger className="flex-1 gap-1.5 rounded-full px-3 lg:min-w-20 [&_svg]:size-3.5" value="video"><Video />{t("creativeConsole.modes.video")}</TabsTrigger> : null}
             </TabsList>
           </Tabs>
 
@@ -204,7 +236,7 @@ export function CreativeConsolePage() {
                 {activeKeys.map((key) => <SelectItem key={key.id} value={key.id}>{key.name} · {key.prefix}</SelectItem>)}
               </SelectContent>
             </Select>
-            <div ref={setChatToolbarElement} className={cn("items-center gap-1", mode === "chat" ? "flex" : "hidden")} />
+            <div ref={setChatToolbarElement} className={cn("items-center gap-1", activeMode === "chat" ? "flex" : "hidden")} />
           </div>
         </div>
 
@@ -216,10 +248,11 @@ export function CreativeConsolePage() {
         </div>
 
         <div className="min-h-0 flex-1">
-          <div className="h-full" hidden={mode !== "chat"}><ChatPanel key={effectiveKeyId || "default"} storageScope={effectiveKeyId || "default"} toolbarElement={chatToolbarElement} {...panelProps("chat")} /></div>
-          <div className="h-full" hidden={mode !== "image"}><ImagePanel {...panelProps("image")} /></div>
-          <div className="h-full" hidden={mode !== "video"}><VideoPanel {...panelProps("video")} /></div>
+          {creativeFeatures.chatEnabled ? <div className="h-full" hidden={activeMode !== "chat"}><ChatPanel key={effectiveKeyId || "default"} storageScope={effectiveKeyId || "default"} toolbarElement={chatToolbarElement} {...panelProps("chat")} /></div> : null}
+          {creativeFeatures.imageEnabled ? <div className="h-full" hidden={activeMode !== "image"}><ImagePanel {...panelProps("image")} /></div> : null}
+          {creativeFeatures.videoEnabled ? <div className="h-full" hidden={activeMode !== "video"}><VideoPanel {...panelProps("video")} /></div> : null}
         </div>
+        </> : null}
       </section>
     </div>
   );

@@ -119,6 +119,9 @@ export const settingsSchema = z.object({
   }).refine((value) => byteSizeBytes(value.maxTotalSize) >= byteSizeBytes(value.maxImageSize), { path: ["maxTotalSize"] }),
   frontend: z.object({
     publicApiBaseURL: z.string().trim().max(2048).refine((value) => validPublicAPIBaseURL(value), { message: "invalid" }),
+    creativeChatEnabled: z.boolean(),
+    creativeImageEnabled: z.boolean(),
+    creativeVideoEnabled: z.boolean(),
   }),
   routing: z.object({
     stickyTTL: routingTTLDuration,
@@ -212,6 +215,9 @@ export function toSettingsForm(config: SettingsConfigDTO): SettingsForm {
     },
     frontend: {
       publicApiBaseURL: config.frontend.publicApiBaseURL,
+      creativeChatEnabled: config.frontend.creativeChatEnabled,
+      creativeImageEnabled: config.frontend.creativeImageEnabled,
+      creativeVideoEnabled: config.frontend.creativeVideoEnabled,
     },
     routing: {
       stickyTTL: parseDuration(config.routing.stickyTTL), cooldownBase: parseDuration(config.routing.cooldownBase),
@@ -255,6 +261,9 @@ export function toSettingsDTO(config: SettingsForm): SettingsConfigDTO {
     },
     frontend: {
       publicApiBaseURL: config.frontend.publicApiBaseURL.trim(),
+      creativeChatEnabled: config.frontend.creativeChatEnabled,
+      creativeImageEnabled: config.frontend.creativeImageEnabled,
+      creativeVideoEnabled: config.frontend.creativeVideoEnabled,
     },
     routing: {
       stickyTTL: formatDuration(config.routing.stickyTTL), cooldownBase: formatDuration(config.routing.cooldownBase),

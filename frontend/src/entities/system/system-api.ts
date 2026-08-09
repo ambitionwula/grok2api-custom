@@ -1,11 +1,23 @@
 import { apiRequest, managementApiPath } from "@/shared/api/client";
-import { createObjectDecoder, isBoolean, isOneOf, isString, type ValueValidator } from "@/shared/api/decoder";
+import { createObjectDecoder, hasShape, isBoolean, isOneOf, isString, type ValueValidator } from "@/shared/api/decoder";
 
 export type SystemInfoDTO = {
   publicApiBaseURL: string;
+  creativeFeatures: {
+    chatEnabled: boolean;
+    imageEnabled: boolean;
+    videoEnabled: boolean;
+  };
 };
 
-const decodeSystemInfo = createObjectDecoder<SystemInfoDTO>("system info", { publicApiBaseURL: isString });
+const decodeSystemInfo = createObjectDecoder<SystemInfoDTO>("system info", {
+  publicApiBaseURL: isString,
+  creativeFeatures: hasShape({
+    chatEnabled: isBoolean,
+    imageEnabled: isBoolean,
+    videoEnabled: isBoolean,
+  }),
+});
 
 export function getSystemInfo(): Promise<SystemInfoDTO> {
   return apiRequest(managementApiPath("/system"), {}, decodeSystemInfo);

@@ -46,6 +46,11 @@ RUN --mount=type=cache,id=grok2api-go-mod,target=/go/pkg/mod,sharing=locked \
 
 FROM alpine:${ALPINE_VERSION}
 
+ARG VCS_REF=unknown
+
+LABEL org.opencontainers.image.source="https://github.com/ambitionwula/grok2api-custom" \
+      org.opencontainers.image.revision="${VCS_REF}"
+
 ENV TZ=Asia/Shanghai \
     GROK2API_CONFIG_SOURCE=/run/grok2api/config.yaml
 

@@ -60,3 +60,35 @@ export function getVersionInfo(): Promise<VersionInfoDTO> {
 export function checkForUpdates(): Promise<VersionInfoDTO> {
   return apiRequest("/api/admin/v1/system/update/check", { method: "POST" }, decodeVersionInfo);
 }
+
+export type ManagedUpdateState = "unavailable" | "idle" | "queued" | "running" | "succeeded" | "failed";
+
+export type ManagedUpdateStatusDTO = {
+  available: boolean;
+  state: ManagedUpdateState;
+  requestedAt: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  currentRevision: string;
+  targetRevision: string;
+  message: string;
+};
+
+const decodeManagedUpdateStatus = createObjectDecoder<ManagedUpdateStatusDTO>("managed update status", {
+  available: isBoolean,
+  state: isOneOf("unavailable", "idle", "queued", "running", "succeeded", "failed"),
+  requestedAt: isNullableString,
+  startedAt: isNullableString,
+  completedAt: isNullableString,
+  currentRevision: isString,
+  targetRevision: isString,
+  message: isString,
+});
+
+export function getManagedUpdateStatus(): Promise<ManagedUpdateStatusDTO> {
+  return apiRequest("/api/admin/v1/system/update/status", {}, decodeManagedUpdateStatus);
+}
+
+export function applyManagedUpdate(): Promise<ManagedUpdateStatusDTO> {
+  return apiRequest("/api/admin/v1/system/update/apply", { method: "POST", body: {} }, decodeManagedUpdateStatus);
+}

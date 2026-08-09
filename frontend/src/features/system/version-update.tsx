@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, Info, RefreshCw } from "lucide-react";
-import { type ReactNode } from "react";
+import { ArrowUpRight, Download, Info, RefreshCw } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { checkForUpdates, getVersionInfo } from "@/entities/system/system-api";
+import { applyManagedUpdate, checkForUpdates, getManagedUpdateStatus, getVersionInfo } from "@/entities/system/system-api";
 import { cn } from "@/shared/lib/cn";
 import { formatDateTime } from "@/shared/lib/format";
 
 const versionQueryKey = ["system-version"] as const;
+const managedUpdateQueryKey = ["managed-update-status"] as const;
 
 function useVersionInfo() {
   return useQuery({
@@ -118,6 +120,8 @@ export function VersionUpdateSection() {
         {error ? <p className="text-xs leading-5 text-destructive">{error}</p> : null}
       </section>
 
+      {localProject ? <ManagedUpdaterSection /> : null}
+
       {version?.releaseNotes || version?.releaseUrl ? (
         <section className="space-y-3">
           <div className="flex min-h-8 items-center justify-between gap-3 px-1">
@@ -139,6 +143,90 @@ export function VersionUpdateSection() {
         </section>
       ) : null}
     </div>
+  );
+}
+
+function ManagedUpdaterSection() {
+  const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [requestedInPage, setRequestedInPage] = useState(false);
+  const statusQuery = useQuery({
+    queryKey: managedUpdateQueryKey,
+    queryFn: getManagedUpdateStatus,
+    retry: 3,
+    refetchInterval: (query) => {
+      const state = query.state.data?.state;
+      return state === "queued" || state === "running" ? 2_000 : false;
+    },
+  });
+  const applyMutation = useMutation({
+    mutationFn: applyManagedUpdate,
+    onSuccess: (status) => {
+      setRequestedInPage(true);
+      queryClient.setQueryData(managedUpdateQueryKey, status);
+    },
+  });
+  const status = statusQuery.data;
+  const updating = status?.state === "queued" || status?.state === "running";
+  const refreshReady = requestedInPage && status?.state === "succeeded";
+  const requestError = applyMutation.error instanceof Error ? applyMutation.error.message : "";
+  const statusError = statusQuery.error instanceof Error ? statusQuery.error.message : "";
+  const error = requestError || statusError;
+  const timestamp = status?.completedAt ?? status?.startedAt ?? status?.requestedAt;
+
+  return (
+    <section className="space-y-3">
+      <div className="flex min-h-8 items-center justify-between gap-3 px-1">
+        <div>
+          <h3 className="text-sm font-medium tracking-tight">{t("updates.webUpdaterTitle")}</h3>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("updates.webUpdaterHelp")}</p>
+        </div>
+        {refreshReady ? (
+          <Button type="button" size="sm" onClick={() => window.location.reload()}><RefreshCw />{t("updates.reloadPage")}</Button>
+        ) : (
+          <Button type="button" size="sm" disabled={!status?.available || updating || applyMutation.isPending || statusQuery.isPending} onClick={() => setConfirmOpen(true)}>
+            {updating || applyMutation.isPending ? <Spinner /> : <Download />}
+            {t(updating ? "updates.updating" : "updates.updateNow")}
+          </Button>
+        )}
+      </div>
+
+      <div className="space-y-0">
+        <VersionField label={t("updates.webUpdaterStatus")} description={t("updates.webUpdaterStatusHelp")}>
+          <VersionValue>
+            {status ? <span className={cn("size-1.5 shrink-0 rounded-full bg-muted-foreground", status.state === "succeeded" && "bg-emerald-500", (status.state === "queued" || status.state === "running") && "bg-amber-500", (status.state === "failed" || status.state === "unavailable") && "bg-destructive")} /> : null}
+            <span>{status ? t(`updates.managedStatus.${status.state}`) : t("common.loading")}</span>
+          </VersionValue>
+        </VersionField>
+        {timestamp ? (
+          <VersionField label={t("updates.webUpdaterTime")} description={t("updates.webUpdaterTimeHelp")}>
+            <VersionValue>{formatDateTime(timestamp, i18n.language)}</VersionValue>
+          </VersionField>
+        ) : null}
+        {status?.targetRevision ? (
+          <VersionField label={t("updates.targetRevision")} description={t("updates.targetRevisionHelp")}>
+            <VersionValue><span className="font-mono">{status.targetRevision.slice(0, 12)}</span></VersionValue>
+          </VersionField>
+        ) : null}
+      </div>
+
+      {status?.message ? <p className={cn("text-xs leading-5 text-muted-foreground", status.state === "failed" && "text-destructive")}>{status.message}</p> : null}
+      {error ? <p className="text-xs leading-5 text-destructive">{error}</p> : null}
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("updates.confirmTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("updates.confirmDescription")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => applyMutation.mutate()}>{t("updates.confirmAction")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
   );
 }
 

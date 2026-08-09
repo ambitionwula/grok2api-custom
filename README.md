@@ -102,7 +102,42 @@ GROK2API_IMAGE=你的镜像地址 ./scripts/deploy.sh
 
 ## 更新项目
 
-当前可在服务器项目目录重复运行部署脚本更新镜像：
+### 管理员网页一键更新（推荐）
+
+网页更新不是让应用容器直接操作 Docker。项目采用“网页提交请求 + 主机 systemd 更新器”的方式：更新器只会拉取本仓库的 `main` 分支，构建带提交号的独立镜像，启动后执行健康检查；如果检查失败，会自动恢复旧镜像。
+
+首次部署完成后，在 Linux 服务器的项目源码目录安装一次主机更新器：
+
+```bash
+sudo chmod +x scripts/install-web-updater.sh scripts/web-update.sh
+sudo ./scripts/install-web-updater.sh
+```
+
+安装脚本会自动识别当前容器使用的配置和数据挂载，备份原 Compose 文件，并将当前版本重新构建为托管镜像。安装完成后，管理员可进入“设置 → 关于与更新”，点击“立即更新”。
+
+默认托管位置：
+
+- 源码：运行安装脚本时所在的 Git 仓库
+- 部署文件：`/opt/grok2api/compose.yaml`
+- 更新状态：`/var/lib/grok2api-updater`
+- 更新器配置：`/etc/grok2api-updater.conf`
+
+如果源码位于其他目录，可明确指定：
+
+```bash
+sudo GROK2API_SOURCE_DIR=/opt/grok2api-source ./scripts/install-web-updater.sh
+```
+
+查看更新器状态和日志：
+
+```bash
+systemctl status grok2api-web-update.path
+journalctl -u grok2api-web-update.service -n 100 --no-pager
+```
+
+### 命令行更新
+
+未安装网页更新器时，也可以在服务器项目目录重复运行部署脚本：
 
 ```bash
 git pull
@@ -115,8 +150,6 @@ git pull
 - Docker 数据卷中的 SQLite 数据库
 - 媒体文件
 - 已有管理员密码
-
-管理页面中的一键自动更新将在后续版本接入 GitHub Release 后启用。
 
 ## 备份
 

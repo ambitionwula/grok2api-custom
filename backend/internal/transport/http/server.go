@@ -20,6 +20,7 @@ import (
 	modelapp "github.com/chenyme/grok2api/backend/internal/application/model"
 	settingsapp "github.com/chenyme/grok2api/backend/internal/application/settings"
 	updatecheckapp "github.com/chenyme/grok2api/backend/internal/application/updatecheck"
+	updaterapp "github.com/chenyme/grok2api/backend/internal/application/updater"
 	userauthapp "github.com/chenyme/grok2api/backend/internal/application/userauth"
 	accounthttp "github.com/chenyme/grok2api/backend/internal/transport/http/account"
 	adminauthhttp "github.com/chenyme/grok2api/backend/internal/transport/http/adminauth"
@@ -69,6 +70,7 @@ type Dependencies struct {
 	Settings     *settingsapp.Service
 	Egress       *egressapp.Service
 	Updates      *updatecheckapp.Service
+	Updater      *updaterapp.Service
 }
 
 type ReadinessComponent struct {
@@ -164,7 +166,7 @@ func New(deps Dependencies) *gin.Engine {
 			return deps.Settings.PublicAPIBaseURL()
 		}
 		return deps.PublicAPIBaseURL
-	}, deps.Updates, func() settingsapp.CreativeFeatures {
+	}, deps.Updates, deps.Updater, func() settingsapp.CreativeFeatures {
 		if deps.Settings != nil {
 			return deps.Settings.CreativeFeatures()
 		}

@@ -1,0 +1,29 @@
+services:
+  grok2api:
+    container_name: "${GROK2API_CONTAINER_NAME:-grok2api-custom}"
+    image: "${GROK2API_IMAGE:?GROK2API_IMAGE is required}"
+    ports:
+      - "${GROK2API_PORT:-8000}:8000"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      GROK2API_UPDATE_DIR: /run/grok2api-update
+    volumes:
+      - type: bind
+        source: "${GROK2API_CONFIG_PATH:-./config.yaml}"
+        target: /run/grok2api/config.yaml
+        read_only: true
+      - type: "${GROK2API_DATA_TYPE:-volume}"
+        source: "${GROK2API_DATA_SOURCE:-grok2api-data}"
+        target: /app/data
+      - type: bind
+        source: "${GROK2API_UPDATE_STATE_DIR:-/var/lib/grok2api-updater}"
+        target: /run/grok2api-update
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  grok2api-data:
+    name: "${GROK2API_DATA_VOLUME_NAME:-grok2api-custom_grok2api-data}"

@@ -1,0 +1,47 @@
+name: grok2api-custom
+
+services:
+  grok2api:
+    container_name: grok2api-custom
+    image: "${GROK2API_IMAGE:-ghcr.io/ambitionwula/grok2api-custom:latest}"
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${GROK2API_PORT:-8000}:8000"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+    volumes:
+      - "${GROK2API_CONFIG:-./config.yaml}:/run/grok2api/config.yaml:ro"
+      - grok2api-data:/app/data
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+
+  # 如需 WARP，可取消下面的注释，并在管理端添加 socks5://warp:1080。
+  # warp:
+  #   container_name: grok2api-warp
+  #   image: caomingjun/warp:latest
+  #   profiles: ["warp"]
+  #   restart: unless-stopped
+  #   ports:
+  #     - "127.0.0.1:1080:1080"
+  #   environment:
+  #     - WARP_SLEEP=2
+  #   cap_add:
+  #     - NET_ADMIN
+
+  # 如需 FlareSolverr，可取消下面的注释，并在管理端使用 http://flaresolverr:8191。
+  # flaresolverr:
+  #   container_name: grok2api-flaresolverr
+  #   image: ghcr.io/flaresolverr/flaresolverr:latest
+  #   profiles: ["flaresolverr"]
+  #   environment:
+  #     TZ: Asia/Shanghai
+  #     LOG_LEVEL: info
+  #   restart: unless-stopped
+
+volumes:
+  grok2api-data:
